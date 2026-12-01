@@ -27,6 +27,53 @@ Lisää käyttöönotosta [API_JA_GOOGLE_KARTTATASOT.md](API_JA_GOOGLE_KARTTATAS
 API-avaimet ja Lantmäteriet-tunnukset tallennetaan Windowsin suojattuun
 käyttöjärjestelmän tunnussäilöön, eivät sovelluksen SQLite-tietokantaan.
 
+## Projektirakenne
+
+```text
+karttasovellus/
+├── src/                        # React + TypeScript -frontend
+│   ├── app/                    # Sovelluksen runko, työkalupalkki, dialogit ja pikanäppäimet
+│   ├── features/               # Ominaisuusmoduulit (components, hooks, domain, model, services)
+│   │   ├── debug/              # Diagnostiikkanäkymä ja pyyntö-/tiiliseuranta
+│   │   ├── layers/             # Karttatasot, ryhmittely, piirtotyökalut ja editorit
+│   │   ├── location-info/      # Koordinaatti-, korkeus-, aurinko- ja säätiedot
+│   │   ├── map/                # OpenLayers-karttanäkymä, vuorovaikutukset ja Copernicus-ohjaimet
+│   │   ├── markers/            # Merkkikansiot, merkkipaneeli ja merkkien haku
+│   │   ├── measurements/       # Mittaukset, GeoJSON-vienti ja korkeusprofiili
+│   │   ├── routing/            # Reitinhaku ja reittiohjeet (Valhalla + OSRM)
+│   │   ├── search/             # Paikkahaku (Nominatim) ja käänteinen geokoodaus
+│   │   └── settings/           # Asetustyypit, lomakkeet ja oletusasetukset
+│   ├── infrastructure/         # Ulkoiset integraatiot
+│   │   ├── export/             # Tiedostojen vienti
+│   │   └── tauri/              # Tauri-rajapinnat (tiilet, lähteet, maasto, Nominatim, asetukset)
+│   ├── shared/                 # Yhteiset apurit, projektiot ja tyypit (async, geo, types)
+│   ├── store/                  # Zustand-tilanhallinta (mapStore.ts ja slices/)
+│   ├── index.css
+│   └── main.tsx
+├── src-tauri/                  # Tauri v2 / Rust -backend
+│   ├── capabilities/           # Taurin oikeusmääritykset (default.json)
+│   ├── icons/                  # Sovellusikonit eri alustoille
+│   ├── resources/              # Oletuskarttalähteet (default_maps.json)
+│   ├── src/
+│   │   ├── db/                 # SQLite-tietokanta, migraatiot ja oletusdata
+│   │   ├── sources/            # Karttalähteiden hallinta, validointi ja välimuisti
+│   │   ├── tiles/              # Paikallisten ja etätiilien haku
+│   │   ├── export.rs           # Tiedostojen tallennus ja vienti
+│   │   ├── features.rs         # Omien kohteiden ja merkkien hallinta
+│   │   ├── lib.rs              # Tauri-komentojen rekisteröinti ja alustus
+│   │   ├── main.rs             # Rust-sovelluksen käynnistyspiste
+│   │   ├── nominatim.rs        # Nominatim-geokoodaus
+│   │   ├── secrets.rs          # Käyttöjärjestelmän suojattu tunnussäilö
+│   │   ├── settings.rs         # Asetusten tallennus
+│   │   └── terrain.rs          # Maasto- ja korkeustiedot
+│   ├── Cargo.toml
+│   └── tauri.conf.json
+├── index.html
+├── package.json
+├── tsconfig.json
+└── vite.config.ts
+```
+
 ## Frontendin rakenne
 
 Frontend on jaettu ominaisuuksien ja integraatioiden mukaan:
