@@ -4,6 +4,8 @@ Kaikki merkittävät muutokset Avokartasto-projektiin dokumentoidaan tähän tie
 
 ## [Julkaisematon]
 
+## [1.1.2] - 2026-12-03
+
 ### Lisätty
 - **Koordinaattihaku hakupalkkiin:** tunnistaa ja jäsentää useita koordinaattimuotoja (esim. WGS84-desimaaliasteet, DMS-muoto sekä ETRS-TM35FIN / KKJ) ja keskittää kartan suoraan annettuun pisteeseen.
 - **GitHub Actions -automaatio:** jatkuvan integraation työnkulku (`ci.yml` — tyyppitarkistus, Vitest-testit, tuotantobuild ja Rust `cargo check`/`cargo test`) sekä tagipohjainen Windows-julkaisuputki (`release.yml` — versiosynkronoinnin tarkistus, muutoslokin poiminta ja Draft Release `.exe`- ja `.msi`-asennuspaketeille).
