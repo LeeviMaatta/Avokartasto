@@ -1,0 +1,132 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    name: Build & Draft Release (Windows)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify version synchronization
+        shell: pwsh
+        run: |
+          $tagVersion = "${{ github.ref_name }}" -replace '^v', ''
+          $pkgVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tauriVersion = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+
+          $inPackage = $false
+          $cargoVersion = $null
+          foreach ($line in Get-Content src-tauri/Cargo.toml) {
+            if ($line -match '^\s*\[package\]\s*$') {
+              $inPackage = $true
+              continue
+            }
+            if ($inPackage -and $line -match '^\s*\[') {
+              break
+            }
+            if ($inPackage -and $line -match '^\s*version\s*=\s*"([^"]+)"') {
+              $cargoVersion = $Matches[1]
+              break
+            }
+          }
+
+          Write-Host "Tag version:             $tagVersion"
+          Write-Host "package.json version:    $pkgVersion"
+          Write-Host "Cargo.toml version:      $cargoVersion"
+          Write-Host "tauri.conf.json version: $tauriVersion"
+
+          $mismatches = @()
+          if ($pkgVersion -ne $tagVersion) { $mismatches += "package.json ($pkgVersion)" }
+          if ($cargoVersion -ne $tagVersion) { $mismatches += "src-tauri/Cargo.toml ($cargoVersion)" }
+          if ($tauriVersion -ne $tagVersion) { $mismatches += "src-tauri/tauri.conf.json ($tauriVersion)" }
+
+          if ($mismatches.Count -gt 0) {
+            Write-Error "Versioristiriita tagin v$tagVersion kanssa: $($mismatches -join ', ')"
+            exit 1
+          }
+
+      - name: Extract release notes from CHANGELOG.md
+        id: changelog
+        shell: pwsh
+        run: |
+          $tagVersion = "${{ github.ref_name }}" -replace '^v', ''
+          $fallback = "Tarkista tämän julkaisun muutokset ja liitteenä olevat Windows-asennuspaketit (``.exe`` ja ``.msi``) ennen julkaisua."
+          $notes = $null
+
+          if (Test-Path CHANGELOG.md) {
+            $lines = Get-Content CHANGELOG.md
+            $capturing = $false
+            $captured = @()
+            $headerPattern = '^\s*##\s*\[' + [regex]::Escape($tagVersion) + '\]'
+
+            foreach ($line in $lines) {
+              if ($line -match $headerPattern) {
+                $capturing = $true
+                continue
+              }
+              if ($capturing -and $line -match '^\s*##\s*\[') {
+                break
+              }
+              if ($capturing) {
+                $captured += $line
+              }
+            }
+
+            $joined = ($captured -join "`n").Trim()
+            if ($joined.Length -gt 0) {
+              $notes = $joined
+            }
+          }
+
+          if (-not $notes) {
+            Write-Host "::warning::Versiolle $tagVersion ei löytynyt osiota CHANGELOG.md-tiedostosta; käytetään oletustekstiä."
+            $notes = $fallback
+          }
+
+          $delimiter = "EOF_RELEASE_NOTES_$([guid]::NewGuid().ToString('N'))"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "body<<$delimiter"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value $notes
+          Add-Content -Path $env:GITHUB_OUTPUT -Value $delimiter
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run frontend tests
+        run: npm run test
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Run Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Build Tauri app and create Draft Release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: Avokartasto v__VERSION__
+          releaseBody: ${{ steps.changelog.outputs.body }}
+          releaseDraft: true
+          prerelease: false
