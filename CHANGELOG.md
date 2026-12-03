@@ -4,6 +4,9 @@ Kaikki merkittävät muutokset Avokartasto-projektiin dokumentoidaan tähän tie
 
 ## [Julkaisematon]
 
+### Lisätty
+- Release-työnkulku liittää GitHub Release -julkaisuun myös suoraan ajettavan Windows-binäärin (`Avokartasto_<versio>_x64.exe`) asennuspakettien lisäksi.
+
 ## [1.1.2] - 2026-12-03
 
 ### Lisätty

@@ -121,6 +121,7 @@ jobs:
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: Build Tauri app and create Draft Release
+        id: tauri-build
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -130,3 +131,38 @@ jobs:
           releaseBody: ${{ steps.changelog.outputs.body }}
           releaseDraft: true
           prerelease: false
+
+      - name: Upload standalone executable to Draft Release
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_UPLOAD_URL: ${{ steps.tauri-build.outputs.releaseUploadUrl }}
+        run: |
+          $tagVersion = "${{ github.ref_name }}" -replace '^v', ''
+          $exePath = "src-tauri/target/release/avokartasto.exe"
+
+          if (-not (Test-Path $exePath)) {
+            Write-Error "Binääritiedostoa ei löytynyt: $exePath"
+            exit 1
+          }
+
+          $baseUploadUrl = $env:RELEASE_UPLOAD_URL -replace '\{\?.*\}$', ''
+          if (-not $baseUploadUrl) {
+            Write-Error "releaseUploadUrl puuttuu tauri-action-vaiheen tulosteesta."
+            exit 1
+          }
+
+          $assetName = "Avokartasto_${tagVersion}_x64.exe"
+          $uploadUri = "${baseUploadUrl}?name=$([uri]::EscapeDataString($assetName))"
+
+          Write-Host "Uploading $exePath as $assetName..."
+          Invoke-RestMethod `
+            -Method Post `
+            -Uri $uploadUri `
+            -Headers @{
+              Authorization = "Bearer $env:GITHUB_TOKEN"
+              Accept        = "application/vnd.github+json"
+            } `
+            -ContentType "application/octet-stream" `
+            -InFile $exePath | Out-Null
+          Write-Host "Uploaded $assetName successfully."
